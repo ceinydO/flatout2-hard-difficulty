@@ -1,0 +1,26 @@
+FO2 HARD AI - trudniejsi rywale w FlatOut 2 (kariera i pojedyncze wyścigi)
+Wersja testowa 0.3, dla obecnej wersji gry na Steamie.
+
+POZIOMY (każdy folder ma w środku jeden plik ai.bfs)
+  0_test           celowo nie do dogonienia, tylko żeby sprawdzić, czy mod działa
+  1_trudny         rywal prawie nie zwalnia, gdy prowadzi, i lepiej dogania
+  2_bardzo_trudny  rywal nigdy nie odpuszcza gazu i mocno dogania
+  3_masakra        jak 2 i stały bonus przyspieszenia, także gdy prowadzi
+
+ZMIANA POZIOMU (mod "ai" jest już dodany w FlatOut 2 Mod Manager)
+1. Zamknij grę i menedżer modów.
+2. Skopiuj ai.bfs z wybranego folderu do:
+   FlatOut 2\mods\ai   (zamień stary plik)
+3. Uruchom grę.
+Nie klikaj "Pack" w menedżerze, bo nadpisze ai.bfs starym plikiem.
+
+PIERWSZA INSTALACJA
+Otwórz FlatOut 2\mods\FlatOut 2 Mod Manager.exe, kliknij "Create Mod",
+nazwij go "ai", zrób kroki wyżej, zaznacz mod na liście i kliknij "Save".
+
+USUNIĘCIE
+Odznacz mod w menedżerze i kliknij "Save".
+
+UWAGI
+- Derby i konkurencje kaskaderskie mają standardowe ustawienia.
+- W drugiej połowie ostatniego okrążenia gra sama wyłącza rywalom bonus.

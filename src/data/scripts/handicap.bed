@@ -1,0 +1,187 @@
+-- FO2 Hard AI - data/scripts/handicap.bed
+-- Wlasny plik pisany od zera (Lua 5.0, tylko ASCII). Gra czyta z niego tabele
+-- Levels[AIHandicapLevel] na poczatku kazdego wyscigu.
+--
+-- 1 = TRUDNY         AI prawie nie zwalnia, gdy prowadzi; umiarkowane doganianie
+-- 2 = BARDZO TRUDNY  AI nigdy nie odpuszcza gazu; mocne doganianie
+-- 3 = MASAKRA        jak 2 + staly bonus przyspieszenia dla AI, takze gdy prowadzi
+-- 4 = TEST           celowo przesadzony, do sprawdzenia, czy mod sie wczytuje
+
+DIFFICULTY = 2
+
+-- Znaczenie pol (sprawdzone w kodzie FlatOut2.exe 1.2):
+--   ThrottleMax/Range  limit gazu AI, gdy jest PRZED graczem o tyle metrow
+--   TurboRangeBehind   od ilu metrow ZA graczem AI dostaje dodatkowe przyspieszenie
+--   TurboAdjustBehind  ile tego przyspieszenia (pelna wartosc na koncu zakresu)
+--   AIExtraTurbo/Range mocniejsze doganianie, gdy AI zostalo daleko w tyle
+--   SpeedLimit         limit predkosci AI w m/s, 0 = brak
+--   OffTrack           wersja uzywana, gdy gracz stoi lub wypadl z trasy
+--   Airborne           wersja uzywana, gdy kierowca gracza wylecial z auta
+
+-- Skala bonusu (Turbo*, Extra): te same jednostki co NitroAcceleration w bazie aut
+-- (Derby 0.45-0.72, Race 0.7-1.2, Street do 1.8). Oryginalny Wielki Final daje rywalom stale 2.2.
+
+local Presets = {
+	[1] = {
+		ThrottleMax = {1.0, 0.95, 0.9},
+		ThrottleRange = {80.0, 160.0, 320.0},
+		OffTrackScale = 0.95,
+		TurboRangeBehind = {0.0, 90.0},
+		TurboMin = 1.0, TurboMax = 1.4,
+		ExtraRange = {110.0, 230.0},
+		Extra = {1.4, 5.4},
+		CatchUpProfileRange = 120.0,
+		SpecialScale = 1.1,
+	},
+	[2] = {
+		ThrottleMax = {1.0, 0.999, 0.998},
+		ThrottleRange = {10.0, 80.0, 220.0},
+		OffTrackScale = 1.0,
+		TurboRangeBehind = {0.0, 60.0},
+		TurboMin = 1.0, TurboMax = 1.6,
+		ExtraRange = {80.0, 200.0},
+		Extra = {1.6, 5.5},
+		CatchUpProfileRange = 100.0,
+		SpecialScale = 1.25,
+	},
+	-- ujemny zakres TurboRangeBehind: bonus dziala stale, takze gdy rywal prowadzi
+	[3] = {
+		ThrottleMax = {1.0, 0.999, 0.998},
+		ThrottleRange = {10.0, 80.0, 220.0},
+		OffTrackScale = 1.0,
+		TurboRangeBehind = {-100000.0, -90000.0},
+		TurboMin = 1.2, TurboMax = 2.2,
+		ExtraRange = {50.0, 180.0},
+		Extra = {2.2, 6.0},
+		CatchUpProfileRange = 60.0,
+		SpecialScale = 1.4,
+	},
+	[4] = {   -- TEST: rywale maja byc nie do dogonienia
+		ThrottleMax = {1.0, 1.0, 1.0},
+		ThrottleRange = {10.0, 80.0, 220.0},
+		OffTrackScale = 1.0,
+		TurboRangeBehind = {-100000.0, -90000.0},
+		TurboMin = 4.0, TurboMax = 4.0,
+		ExtraRange = {30.0, 160.0},
+		Extra = {4.0, 9.0},
+		CatchUpProfileRange = 60.0,
+		SpecialScale = 2.0,
+	},
+}
+
+local P = Presets[DIFFICULTY] or Presets[2]
+
+local function MakeState(throttle, scale, turbo)
+	return {
+		ThrottleMax = {throttle[1] * scale, throttle[2] * scale, throttle[3] * scale},
+		ThrottleRange = P.ThrottleRange,
+		ThrottleReduction = 0.0,
+		TurnRange = {300000000.0, 3000000000.0},
+		TurnScale = 4.0,
+		TurboRangeAhead = {300000.0, 400000.0},
+		TurboAdjustAhead = 0.0,
+		TurboRangeBehind = P.TurboRangeBehind,
+		TurboAdjustBehind = turbo,
+	}
+end
+
+-- progress: 0.0 = poczatek danej klasy, 1.0 = jej final
+local function MakeLevel(progress)
+	local turbo = P.TurboMin + (P.TurboMax - P.TurboMin) * progress
+	return {
+		AirborneDelayMs = 6000,
+		Distance = 1500,
+		Racing = MakeState(P.ThrottleMax, 1.0, turbo),
+		OffTrack = MakeState(P.ThrottleMax, P.OffTrackScale, turbo),
+		Airborne = MakeState(P.ThrottleMax, 1.0, turbo),
+		Extra = {
+			SpeedLimit = 0.0,
+			LoPosLimit = 9,
+			HiPosLimit = 0,
+			AIExtraTurboPosLimit = 0,
+			AIExtraTurboRange = P.ExtraRange,
+			AIExtraTurbo = {P.Extra[1], P.Extra[2]},
+			CatchUpProfileRange = P.CatchUpProfileRange,
+			HandicapProfileRange = 100000.0,
+			HandicapProfileSpeedLimit = 1000.0,
+			SlideFrictionScale = 1.0,
+			BrakeFrictionScale = 1.0,
+		},
+	}
+end
+
+Levels = {}
+
+local function Fill(first, last)
+	local i
+	for i = first, last do
+		Levels[i] = MakeLevel((i - first) / (last - first))
+	end
+end
+
+Fill(1, 10)      -- kariera: klasa Derby (puchary 1-9)
+Fill(11, 26)     -- kariera: klasa Race + wyscigi Dirt
+Fill(27, 40)     -- kariera: klasa Street + owale
+Levels[0]  = MakeLevel(0.0)
+Levels[41] = MakeLevel(1.0)   -- Wielki Final
+Levels[43] = MakeLevel(1.0)
+Levels[44] = MakeLevel(1.0)
+Levels[45] = MakeLevel(1.0)
+Levels[46] = MakeLevel(0.2)   -- Derby, puchar 2, wyscig 2
+Levels[47] = MakeLevel(0.5)   -- Derby, puchar 4, wyscig 5
+Fill(48, 77)     -- pojedyncze wyscigi
+
+-- Wyscigi, w ktorych juz oryginal daje rywalom staly bonus (m.in. Wielki Final 41 i 45).
+-- { staly bonus, zakres Extra, Extra } z oryginalu, mnozone przez SpecialScale.
+local Special = {
+	[22] = {1.9, {100.0, 240.0}, {1.5, 5.0}},
+	[25] = {1.9, {100.0, 240.0}, {1.5, 5.0}},
+	[30] = {1.9, {0.0, 240.0}, {2.0, 4.0}},
+	[34] = {1.9, {0.0, 240.0}, {2.0, 4.0}},
+	[39] = {2.0, {0.0, 240.0}, {2.0, 5.0}},
+	[40] = {1.0, {50.0, 200.0}, {1.0, 5.0}},
+	[41] = {2.2, {10.0, 160.0}, {2.0, 6.0}},
+	[43] = {1.5, {50.0, 100.0}, {5.0, 12.0}},
+	[44] = {1.5, {50.0, 100.0}, {5.0, 12.0}},
+	[45] = {2.2, {10.0, 160.0}, {2.0, 6.0}},
+}
+do
+	local i, sp, k, st
+	for i, sp in pairs(Special) do
+		local L = Levels[i]
+		local const = sp[1] * P.SpecialScale
+		if const < P.TurboMax then const = P.TurboMax end
+		for k, st in pairs({L.Racing, L.OffTrack, L.Airborne}) do
+			st.TurboRangeBehind = {-100000.0, -90000.0}
+			st.TurboAdjustBehind = const
+			if st.ThrottleMax[3] < 0.999 then st.ThrottleMax = {1.0, 0.9995, 0.999} end
+		end
+		local a, b = sp[3][1] * P.SpecialScale, sp[3][2] * P.SpecialScale
+		if a < const then a = const end
+		if b < P.Extra[2] then b = P.Extra[2] end
+		L.Extra.AIExtraTurboRange = sp[2]
+		L.Extra.AIExtraTurbo = {a, b}
+	end
+end
+
+-- 42 = areny derby i konkurencje kaskaderskie. Dystans do gracza nic tam nie
+-- znaczy, wiec zostaja wartosci standardowe.
+Levels[42] = MakeLevel(0.0)
+do
+	local L = Levels[42]
+	local k, s
+	for k, s in pairs({L.Racing, L.OffTrack, L.Airborne}) do
+		s.ThrottleMax = {1.0, 0.7, 0.5}
+		s.ThrottleRange = {10.0, 80.0, 220.0}
+		s.TurboRangeAhead = {300000.0, 100000.0}
+		s.TurboAdjustAhead = -0.25
+		s.TurboRangeBehind = {0.0, 110.0}
+		s.TurboAdjustBehind = 1.0
+	end
+	L.OffTrack.ThrottleMax = {0.85, 0.595, 0.425}
+	L.Extra.AIExtraTurboRange = {120.0, 240.0}
+	L.Extra.AIExtraTurbo = {1.0, 5.0}
+	L.Extra.CatchUpProfileRange = 120.0
+	L.Extra.HandicapProfileRange = 0.0
+	L.Extra.HandicapProfileSpeedLimit = 100.0
+end
